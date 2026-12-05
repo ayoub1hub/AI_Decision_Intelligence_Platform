@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 __all__ = ["Config", "LLMConfig", "RetrieverConfig", "load_config"]
 
@@ -27,6 +28,16 @@ class RetrieverConfig(BaseModel):
     embeddings_cache: str = "data/processed/arxiv_embeddings.npz"
     top_k: int = 5
     model_name: str = "all-MiniLM-L6-v2"
+    source: Literal["arxiv", "knowledge_base"] = "arxiv"
+    knowledge_database: str = "../Knowledge base/data/knowledge.sqlite3"
+    chunk_size: int = Field(default=1000, gt=0)
+    chunk_overlap: int = Field(default=150, ge=0)
+
+    @model_validator(mode="after")
+    def validate_chunking(self) -> RetrieverConfig:
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError("chunk_overlap must be smaller than chunk_size")
+        return self
 
 
 class DataConfig(BaseModel):

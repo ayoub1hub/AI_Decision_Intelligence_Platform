@@ -51,6 +51,8 @@ class RetrievedDoc:
 class Retriever:
     """Semantic retriever over a FAISS index."""
 
+    source = "arxiv"
+
     def __init__(
         self,
         index_path: str | Path,
@@ -140,3 +142,8 @@ class Retriever:
 
     def __repr__(self) -> str:
         return f"Retriever(n_docs={self.index.ntotal}, model={self.model})"
+
+    @property
+    def document_count(self) -> int:
+        """Number of indexed source papers."""
+        return int(self.index.ntotal)

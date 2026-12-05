@@ -18,7 +18,7 @@ from pathlib import Path
 
 from rag_engine.config import Config, load_config
 from rag_engine.generator import LLMClient, build_rag_prompt
-from rag_engine.retriever import RetrievedDoc, Retriever
+from rag_engine.retriever import KnowledgeBaseRetriever, RetrievedDoc, Retriever
 
 __all__ = ["RAGAnswer", "RAGPipeline"]
 
@@ -54,6 +54,7 @@ class RAGPipeline:
         self.retriever = retriever
         self.llm = llm
         self.top_k = top_k
+        self.source = getattr(retriever, "source", "arxiv")
 
     @classmethod
     def from_config(cls, config_path: str | Path = "configs/dev.yaml") -> RAGPipeline:
@@ -62,10 +63,18 @@ class RAGPipeline:
 
         logger.info("Building pipeline from %s", config_path)
 
-        retriever = Retriever(
-            cfg.retriever.index_path,
-            model_name=cfg.retriever.model_name,
-        )
+        if cfg.retriever.source == "knowledge_base":
+            retriever = KnowledgeBaseRetriever(
+                cfg.retriever.knowledge_database,
+                model_name=cfg.retriever.model_name,
+                chunk_size=cfg.retriever.chunk_size,
+                chunk_overlap=cfg.retriever.chunk_overlap,
+            )
+        else:
+            retriever = Retriever(
+                cfg.retriever.index_path,
+                model_name=cfg.retriever.model_name,
+            )
         llm = LLMClient(
             provider=cfg.llm.provider,
             model=cfg.llm.model,
@@ -134,5 +143,10 @@ class RAGPipeline:
     def __repr__(self) -> str:
         return (
             f"RAGPipeline(model={self.llm.model!r}, "
-            f"top_k={self.top_k}, docs={self.retriever.index.ntotal})"
+            f"source={self.source!r}, top_k={self.top_k}, docs={self.document_count})"
         )
+
+    @property
+    def document_count(self) -> int:
+        """Number of source records, independent of the retrieval backend."""
+        return self.retriever.document_count
